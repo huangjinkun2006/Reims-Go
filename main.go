@@ -20,6 +20,7 @@ import (
 	"github.com/wailsapp/wails/v2"
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
+	"github.com/wailsapp/wails/v2/pkg/options/linux"
 	"github.com/wailsapp/wails/v2/pkg/options/mac"
 )
 
@@ -28,6 +29,9 @@ var assets embed.FS
 
 //go:embed build/assets/logo.png
 var trayIconPNG []byte
+
+//go:embed build/appicon.png
+var appIconPNG []byte
 
 //go:embed LICENSE
 var licenseText string
@@ -145,6 +149,10 @@ func main() {
 			Handler: desktopApp.PluginAssetHandler(),
 		},
 		BackgroundColour: &options.RGBA{R: 28, G: 28, B: 30, A: 255},
+		Linux: &linux.Options{
+			Icon:            appIconPNG,
+			WebviewGpuPolicy: linux.WebviewGpuPolicyNever,
+		},
 		Windows:          wailsWindowsOptions(hooks),
 		OnStartup: func(ctx context.Context) {
 			if err := host.GuardDialogFocus(); err != nil {
