@@ -99,31 +99,36 @@ func windowsPEISOPath(cfg config.Config) string {
 // Files are copied once into the VM directory so a running VM never writes the
 // shared system templates, and so a rebuilt deb does not depend on the system
 // ovmf package being present at boot time. Returns (codePath, varsPath, error).
+// linuxOVMFFirmware locates a stock OVMF CODE/VARS pair across Linux
+// distributions. Ubuntu/Debian ship /usr/share/OVMF/OVMF_CODE_4M.fd, Arch
+// /usr/share/edk2-ovmf/x64/OVMF_CODE.fd, Fedora/RHEL /usr/share/edk2/ovmf/,
+// openSUSE /usr/share/qemu/ovmf-x86_64.bin, and older Debian /usr/share/ovmf/.
+// Both CODE and VARS are probed in matching order so a mismatched pair (e.g.
+// 4M CODE with 2M VARS) is never assembled.
+func linuxOVMFFirmware() (code, vars string) {
+	pairs := [][2]string{
+		{"/usr/share/OVMF/OVMF_CODE_4M.fd", "/usr/share/OVMF/OVMF_VARS_4M.fd"},
+		{"/usr/share/edk2/ovmf/OVMF_CODE.fd", "/usr/share/edk2/ovmf/OVMF_VARS.fd"},
+		{"/usr/share/edk2-ovmf/x64/OVMF_CODE.fd", "/usr/share/edk2-ovmf/x64/OVMF_VARS.fd"},
+		{"/usr/share/ovmf/OVMF_CODE.fd", "/usr/share/ovmf/OVMF_VARS.fd"},
+		{"/usr/share/ovmf/OVMF.fd", "/usr/share/ovmf/OVMF_VARS.fd"},
+		{"/usr/share/qemu/ovmf-x86_64.bin", "/usr/share/qemu/ovmf-x86_64-vars.bin"},
+		{"/usr/share/OVMF/OVMF_CODE.fd", "/usr/share/OVMF/OVMF_VARS.fd"},
+	}
+	for _, pair := range pairs {
+		cOk := func() bool { st, err := os.Stat(pair[0]); return err == nil && st.Size() > 0 }()
+		vOk := func() bool { st, err := os.Stat(pair[1]); return err == nil && st.Size() > 0 }()
+		if cOk && vOk {
+			return pair[0], pair[1]
+		}
+	}
+	return "", ""
+}
+
 func windowsInstallFirmware(vmDir string, installed bool) (string, string, error) {
-	codeSrc := ""
-	varsSrc := ""
-	for _, p := range []string{
-		"/usr/share/OVMF/OVMF_CODE_4M.fd",
-		"/usr/share/edk2/ovmf/OVMF_CODE.fd",
-		"/usr/share/ovmf/OVMF.fd",
-	} {
-		if st, err := os.Stat(p); err == nil && st.Size() > 0 {
-			codeSrc = p
-			break
-		}
-	}
-	for _, p := range []string{
-		"/usr/share/OVMF/OVMF_VARS_4M.fd",
-		"/usr/share/edk2/ovmf/OVMF_VARS.fd",
-		"/usr/share/ovmf/OVMF_VARS.fd",
-	} {
-		if st, err := os.Stat(p); err == nil && st.Size() > 0 {
-			varsSrc = p
-			break
-		}
-	}
+	codeSrc, varsSrc := linuxOVMFFirmware()
 	if codeSrc == "" || varsSrc == "" {
-		return "", "", fmt.Errorf("找不到系统标准 OVMF（需要 /usr/share/OVMF/OVMF_CODE_4M.fd 与 OVMF_VARS_4M.fd）")
+		return "", "", fmt.Errorf("找不到系统标准 OVMF 固件；请安装对应发行版的 OVMF 包（Ubuntu/Debian: ovmf，Arch: edk2-ovmf，Fedora: edk2-ovmf，openSUSE: qemu-ovmf-x86_64）")
 	}
 	codeDst := filepath.Join(vmDir, "OVMF_CODE-std.fd")
 	varsDst := filepath.Join(vmDir, "OVMF_VARS-std.fd")

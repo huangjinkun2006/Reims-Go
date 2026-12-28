@@ -408,6 +408,46 @@ func builtinLinuxImages() []LinuxVMImage {
 			URL:      "https://mirrors.tuna.tsinghua.edu.cn/alpine/v3.25/releases/x86_64/alpine-standard-3.25.1-x86_64.iso",
 			Family:   "linux",
 		},
+		{
+			ID:       "fedora-44-workstation-x86_64",
+			Name:     "Fedora 44 Workstation",
+			Version:  "44",
+			Arch:     "x86_64",
+			Filename: "Fedora-Workstation-Live-44-1.7.x86_64.iso",
+			Size:     "2.1 GiB",
+			URL:      "https://mirrors.tuna.tsinghua.edu.cn/fedora/releases/44/Workstation/x86_64/iso/Fedora-Workstation-Live-44-1.7.x86_64.iso",
+			Family:   "linux",
+		},
+		{
+			ID:       "archlinux-2026.12.01-x86_64",
+			Name:     "Arch Linux 2026.12.01",
+			Version:  "2026.12.01",
+			Arch:     "x86_64",
+			Filename: "archlinux-2026.12.01-x86_64.iso",
+			Size:     "1.1 GiB",
+			URL:      "https://mirrors.tuna.tsinghua.edu.cn/archlinux/iso/2026.12.01/archlinux-2026.12.01-x86_64.iso",
+			Family:   "linux",
+		},
+		{
+			ID:       "kali-2026.4-installer-amd64",
+			Name:     "Kali Linux 2026.4",
+			Version:  "2026.4",
+			Arch:     "x86_64",
+			Filename: "kali-linux-2026.4-installer-amd64.iso",
+			Size:     "3.1 GiB",
+			URL:      "https://mirrors.tuna.tsinghua.edu.cn/kali-images/kali-2026.4/kali-linux-2026.4-installer-amd64.iso",
+			Family:   "linux",
+		},
+		{
+			ID:       "opensuse-leap-15.6-dvd-x86_64",
+			Name:     "openSUSE Leap 15.6",
+			Version:  "15.6",
+			Arch:     "x86_64",
+			Filename: "openSUSE-Leap-15.6-DVD-x86_64-Media.iso",
+			Size:     "4.3 GiB",
+			URL:      "https://download.opensuse.org/distribution/leap/15.6/iso/openSUSE-Leap-15.6-DVD-x86_64-Media.iso",
+			Family:   "linux",
+		},
 	}
 }
 
@@ -1832,7 +1872,7 @@ func (a *App) startLinuxVM(vmDir string) error {
 				return err
 			}
 			iosArgs = append(iosArgs,
-				"-netdev", "bridge,id=net0,br="+bridge+",helper="+linuxSystemBridgeHelper,
+				"-netdev", linuxBridgeNetdevArg(bridge),
 				"-device", "virtio-net-device,netdev=net0",
 			)
 		default:
@@ -2042,7 +2082,7 @@ func (a *App) startLinuxVM(vmDir string) error {
 			// no ACL; point bridge networking at the system helper instead so the
 			// VM actually starts with a bridged tap.
 			args = append(args,
-				"-netdev", "bridge,id=net0,br="+bridge+",helper="+linuxSystemBridgeHelper,
+				"-netdev", linuxBridgeNetdevArg(bridge),
 				"-device", nicModel+",netdev=net0",
 			)
 		default:

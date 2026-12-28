@@ -16,6 +16,49 @@ type linuxVulkanICD struct {
 	} `json:"ICD"`
 }
 
+// LinuxVulkanICDDirs returns the Vulkan ICD manifest directories used across
+// mainstream distributions (Debian/Ubuntu, Fedora/RHEL, Arch, openSUSE,
+// Alpine, Nix, Flatpak/system XDG) plus the user's XDG_DATA_DIRS. Returning
+// the union lets both GPU probing and QEMU host-GPU selection work regardless
+// of which Linux distro the client runs on.
+func LinuxVulkanICDDirs() []string {
+	seen := map[string]bool{}
+	var out []string
+	add := func(dir string) {
+		dir = strings.TrimSpace(dir)
+		if dir == "" || seen[dir] {
+			return
+		}
+		seen[dir] = true
+		out = append(out, dir)
+	}
+	// Standard and distro-specific locations.
+	for _, dir := range []string{
+		"/usr/share/vulkan/icd.d",
+		"/etc/vulkan/icd.d",
+		"/usr/local/share/vulkan/icd.d",
+		"/usr/lib/x86_64-linux-gnu/vulkan/icd.d", // older Debian/Ubuntu
+		"/usr/lib64/vulkan/icd.d",                 // Fedora/RHEL/openSUSE
+		"/usr/lib/vulkan/icd.d",
+		"/run/host/usr/share/vulkan/icd.d", // Flatpak host access
+	} {
+		add(dir)
+	}
+	// XDG data dirs (NixOS, custom prefixes, user installs).
+	for _, base := range filepath.SplitList(os.Getenv("XDG_DATA_DIRS")) {
+		if base != "" {
+			add(filepath.Join(base, "vulkan", "icd.d"))
+		}
+	}
+	if xdg := os.Getenv("XDG_DATA_HOME"); xdg != "" {
+		add(filepath.Join(xdg, "vulkan", "icd.d"))
+	}
+	if home, err := os.UserHomeDir(); err == nil {
+		add(filepath.Join(home, ".local", "share", "vulkan", "icd.d"))
+	}
+	return out
+}
+
 // ProbeVulkanGPUs lists registered Linux Vulkan ICD manifests.
 // Note: this inspects ICD manifest files rather than enumerating physical GPUs
 // through libvulkan, so adapter compatibility remains unknown until runtime.
@@ -27,7 +70,7 @@ func ProbeVulkanGPUs() []GPUInfo {
 		}
 	}
 	if len(files) == 0 {
-		for _, dir := range []string{"/usr/share/vulkan/icd.d", "/etc/vulkan/icd.d", "/usr/local/share/vulkan/icd.d"} {
+		for _, dir := range LinuxVulkanICDDirs() {
 			entries, err := os.ReadDir(dir)
 			if err != nil {
 				continue

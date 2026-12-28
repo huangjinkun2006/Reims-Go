@@ -71,9 +71,42 @@ type LinuxVMNetworkSettings struct {
 }
 
 const (
-	linuxSystemBridgeHelper = "/usr/lib/qemu/qemu-bridge-helper"
-	linuxBridgeACLPath      = "/etc/qemu/bridge.conf"
+	linuxBridgeACLPath = "/etc/qemu/bridge.conf"
 )
+
+// linuxBridgeHelperCandidates lists the qemu-bridge-helper locations used by
+// Linux distributions: Debian/Ubuntu (/usr/lib/qemu), Fedora/RHEL and Arch
+// (/usr/libexec/qemu), and multiarch Debian (/usr/lib/<triple>/qemu).
+func linuxBridgeHelperCandidates() []string {
+	return []string{
+		"/usr/lib/qemu/qemu-bridge-helper",
+		"/usr/libexec/qemu-bridge-helper",
+		"/usr/lib/x86_64-linux-gnu/qemu/qemu-bridge-helper",
+		"/usr/lib/aarch64-linux-gnu/qemu/qemu-bridge-helper",
+		"/usr/lib64/qemu/qemu-bridge-helper",
+	}
+}
+
+// linuxSystemBridgeHelper returns the first existing system qemu-bridge-helper.
+func linuxSystemBridgeHelper() string {
+	for _, p := range linuxBridgeHelperCandidates() {
+		if st, err := os.Stat(p); err == nil && !st.IsDir() {
+			return p
+		}
+	}
+	return ""
+}
+
+// linuxBridgeNetdevArg builds QEMU's -netdev bridge= argument, pointing at the
+// distro's setuid system helper when present, otherwise omitting helper= so
+// QEMU falls back to its own bundled helper.
+func linuxBridgeNetdevArg(bridge string) string {
+	arg := "bridge,id=net0,br=" + bridge
+	if helper := linuxSystemBridgeHelper(); helper != "" {
+		arg += ",helper=" + helper
+	}
+	return arg
+}
 
 var linuxBridgeNameRe = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
 
@@ -86,7 +119,11 @@ func linuxBridgeHelperReady(bridge string) bool {
 	if !linuxBridgeNameRe.MatchString(bridge) {
 		return false
 	}
-	st, err := os.Stat(linuxSystemBridgeHelper)
+	helper := linuxSystemBridgeHelper()
+	if helper == "" {
+		return false
+	}
+	st, err := os.Stat(helper)
 	if err != nil || st.Mode()&os.ModeSetuid == 0 {
 		return false
 	}
@@ -114,9 +151,15 @@ func ensureLinuxBridgeHelper(bridge string) error {
 		return nil
 	}
 	const script = `set -eu
-HELPER=/usr/lib/qemu/qemu-bridge-helper
+HELPER=""
+for cand in /usr/lib/qemu/qemu-bridge-helper /usr/libexec/qemu-bridge-helper \
+  /usr/lib/x86_64-linux-gnu/qemu/qemu-bridge-helper \
+  /usr/lib/aarch64-linux-gnu/qemu/qemu-bridge-helper \
+  /usr/lib64/qemu/qemu-bridge-helper; do
+  if [ -f "$cand" ]; then HELPER="$cand"; break; fi
+done
+[ -n "$HELPER" ] || { echo "未找到 qemu-bridge-helper（请安装 qemu 系统包）" >&2; exit 1; }
 CONF=/etc/qemu/bridge.conf
-[ -f "$HELPER" ] || { echo "未找到 qemu-bridge-helper" >&2; exit 1; }
 mkdir -p /etc/qemu
 chmod 4755 "$HELPER"
 touch "$CONF"

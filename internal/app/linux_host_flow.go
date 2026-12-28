@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Nwflower/reims-go/internal/host"
 	rt "github.com/Nwflower/reims-go/internal/runtime"
 )
 
@@ -126,7 +127,7 @@ func linuxDeviceExists(path string) bool {
 
 func linuxVulkanICDs() []string {
 	out := []string{}
-	for _, dir := range []string{"/usr/share/vulkan/icd.d", "/etc/vulkan/icd.d"} {
+	for _, dir := range host.LinuxVulkanICDDirs() {
 		entries, err := os.ReadDir(dir)
 		if err != nil {
 			continue
