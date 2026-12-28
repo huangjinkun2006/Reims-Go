@@ -1012,6 +1012,7 @@
   "cli.usage.cmd_inst_cached": "  installer cached           List downloaded installers and the space they take",
   "cli.usage.cmd_inst_del": "  installer delete <name>    Delete a downloaded installer (refused if in use or downloading)",
   "cli.usage.cmd_plugin": "  plugin list|search|install|update|pack|link|enable|disable|remove|info|doctor|locale|run\n                             Manage built-in extensions, language packs, market, packaging and security checks",
+  "cli.usage.cmd_tui": "  tui                        Open the full-screen terminal UI (VMs, images, runtimes, plugins, doctor)",
   "cli.usage.cmd_version": "  version                    Show current version",
   "cli.start.running_in_tray": {
     "message": "{name} is starting (Reims-Go is running in the tray).",

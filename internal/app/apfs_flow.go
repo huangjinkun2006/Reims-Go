@@ -24,35 +24,35 @@ var partitionDeviceRe = regexp.MustCompile(`^/dev/[A-Za-z0-9_-]+$`)
 
 // ApfsPartition is one mountable or bootable physical partition.
 type ApfsPartition struct {
-	Name          string `json:"name"`
-	Path          string `json:"path"`
-	Size          string `json:"size"`
-	FSType        string `json:"fstype"`
-	Label         string `json:"label"`
-	Mountpoint    string `json:"mountpoint"`
-	Model         string `json:"model"`
-	IsAPFS        bool   `json:"is_apfs"`
-	IsEFI         bool   `json:"is_efi"`
-	MountedByGUI  bool   `json:"mounted_by_gui"`
-	HasOpenCore   bool   `json:"has_opencore"`
+	Name         string `json:"name"`
+	Path         string `json:"path"`
+	Size         string `json:"size"`
+	FSType       string `json:"fstype"`
+	Label        string `json:"label"`
+	Mountpoint   string `json:"mountpoint"`
+	Model        string `json:"model"`
+	IsAPFS       bool   `json:"is_apfs"`
+	IsEFI        bool   `json:"is_efi"`
+	MountedByGUI bool   `json:"mounted_by_gui"`
+	HasOpenCore  bool   `json:"has_opencore"`
 }
 
 // ApfsBootResult reports what a boot-from-APFS attempt did.
 type ApfsBootResult struct {
-	OK         bool   `json:"ok"`
-	Message    string `json:"message"`
-	Partition  string `json:"partition"`
-	LogFile    string `json:"log,omitempty"`
-	PIDFile    string `json:"pidfile,omitempty"`
-	PID        int    `json:"pid,omitempty"`
+	OK        bool   `json:"ok"`
+	Message   string `json:"message"`
+	Partition string `json:"partition"`
+	LogFile   string `json:"log,omitempty"`
+	PIDFile   string `json:"pidfile,omitempty"`
+	PID       int    `json:"pid,omitempty"`
 }
 
 // ApfsMountResult reports a mount/unmount outcome.
 type ApfsMountResult struct {
-	OK          bool   `json:"ok"`
-	Message     string `json:"message"`
-	Mountpoint  string `json:"mountpoint"`
-	Partition   string `json:"partition"`
+	OK         bool   `json:"ok"`
+	Message    string `json:"message"`
+	Mountpoint string `json:"mountpoint"`
+	Partition  string `json:"partition"`
 }
 
 func apfsMountRoot() string {
@@ -167,15 +167,15 @@ func (a *App) ListApfsPartitions() []ApfsPartition {
 			parttype := strings.ToLower(strOf(dev["parttype"]))
 			mount := strOf(dev["mountpoint"])
 			p := ApfsPartition{
-				Name:        name,
-				Path:        "/dev/" + name,
-				Size:        strOf(dev["size"]),
-				FSType:      strOf(dev["fstype"]),
-				Label:       strOf(dev["label"]),
-				Mountpoint:  mount,
-				Model:       strings.TrimSpace(strOf(dev["model"])),
-				IsAPFS:      fstype == "apfs",
-				IsEFI:       fstype == "vfat" || fstype == "fat" || fstype == "fat32" ||
+				Name:       name,
+				Path:       "/dev/" + name,
+				Size:       strOf(dev["size"]),
+				FSType:     strOf(dev["fstype"]),
+				Label:      strOf(dev["label"]),
+				Mountpoint: mount,
+				Model:      strings.TrimSpace(strOf(dev["model"])),
+				IsAPFS:     fstype == "apfs",
+				IsEFI: fstype == "vfat" || fstype == "fat" || fstype == "fat32" ||
 					parttype == EFISystemPartitionGUID || mount == "/boot/efi",
 			}
 			if strings.Contains(mount, root) {
@@ -684,9 +684,9 @@ func (a *App) apfsQemuCommand(qemuPath, vmDir, romPath, partPath, efiPath string
 
 	if cfgData, err := os.ReadFile(filepath.Join(vmDir, "vm.toml")); err == nil {
 		var vmc struct {
-			CPUs       int    `toml:"cpus"`
-			MemoryMIB  int    `toml:"memory_mib"`
-			MAC        string `toml:"mac"`
+			CPUs      int    `toml:"cpus"`
+			MemoryMIB int    `toml:"memory_mib"`
+			MAC       string `toml:"mac"`
 		}
 		if tomlErr := toml.Unmarshal(cfgData, &vmc); tomlErr == nil {
 			if vmc.CPUs > 0 {

@@ -1012,6 +1012,7 @@
   "cli.usage.cmd_inst_cached": "  installer cached           查看已下载的安装包及占用空间",
   "cli.usage.cmd_inst_del": "  installer delete <文件名>  删除已下载的安装包（正在使用或下载中的会被拒绝）",
   "cli.usage.cmd_plugin": "  plugin list|search|install|update|pack|link|enable|disable|remove|info|doctor|locale|run\n                             管理内置扩展、语言包、插件市场、打包与静态安全检查",
+  "cli.usage.cmd_tui": "  tui                        打开全屏终端界面（虚拟机/镜像/运行时/插件/诊断）",
   "cli.usage.cmd_version": "  version                    查看当前版本",
   "cli.start.running_in_tray": {
     "message": "{name} 已在启动中（Reims-Go 在托盘运行）。",

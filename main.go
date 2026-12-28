@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/Nwflower/reims-go/internal/app"
@@ -39,8 +40,57 @@ var licenseText string
 //go:embed NOTICE.md
 var noticeText string
 
+// installTUIHooks connects the full-screen terminal UI to the data-root
+// operations that otherwise live behind Wails-bound App methods.
+func installTUIHooks() {
+	cli.SetTUIHooks(&cli.TUIHooks{
+		ListImages: func(dataRoot string) []cli.TUIImage {
+			cfg, err := config.Load(filepath.Join(dataRoot, "reims-go.json"))
+			if err != nil {
+				return nil
+			}
+			cfg.DataRoot = dataRoot
+			images := app.TUIListImages(*cfg)
+			out := make([]cli.TUIImage, 0, len(images))
+			for _, im := range images {
+				out = append(out, cli.TUIImage{
+					ID: im.ID, Name: im.Name, Version: im.Version, Arch: im.Arch,
+					Filename: im.Filename, Size: im.Size, URL: im.URL, Family: im.Family,
+					Cached: im.Cached, Path: im.Path,
+				})
+			}
+			return out
+		},
+		DownloadImage: func(dataRoot, id string, onProgress func(int, string)) error {
+			cfg, err := config.Load(filepath.Join(dataRoot, "reims-go.json"))
+			if err != nil {
+				return err
+			}
+			cfg.DataRoot = dataRoot
+			return app.TUIDownloadImage(context.Background(), *cfg, id, onProgress)
+		},
+		DeleteImage: func(dataRoot, id string) error {
+			cfg, err := config.Load(filepath.Join(dataRoot, "reims-go.json"))
+			if err != nil {
+				return err
+			}
+			cfg.DataRoot = dataRoot
+			return app.TUIDeleteImage(*cfg, id)
+		},
+		CreateVM: func(dataRoot, name, imageID, isoPath, family string, cpus, memoryMiB, diskGB int) error {
+			cfg, err := config.Load(filepath.Join(dataRoot, "reims-go.json"))
+			if err != nil {
+				return err
+			}
+			cfg.DataRoot = dataRoot
+			return app.TUICreateVM(*cfg, name, imageID, isoPath, family, cpus, memoryMiB, diskGB)
+		},
+	})
+}
+
 // Dispatch private workers before single-instance handling so CLI-launched VMs can outlive their client.
 func main() {
+	installTUIHooks()
 	args := os.Args[1:]
 	if len(args) == 1 && args[0] == vmstart.BridgeWorkerArg {
 		if err := vmstart.RunBridgeWorker(os.Stdin, os.Stdout); err != nil {
@@ -150,10 +200,10 @@ func main() {
 		},
 		BackgroundColour: &options.RGBA{R: 28, G: 28, B: 30, A: 255},
 		Linux: &linux.Options{
-			Icon:            appIconPNG,
+			Icon:             appIconPNG,
 			WebviewGpuPolicy: linux.WebviewGpuPolicyNever,
 		},
-		Windows:          wailsWindowsOptions(hooks),
+		Windows: wailsWindowsOptions(hooks),
 		OnStartup: func(ctx context.Context) {
 			if err := host.GuardDialogFocus(); err != nil {
 				fmt.Fprintln(os.Stderr, err)

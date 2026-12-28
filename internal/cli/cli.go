@@ -117,6 +117,8 @@ func run(args []string) (i18n.Locale, error) {
 	}
 
 	switch rest[0] {
+	case "tui":
+		return loc, runTUI(cfg, loc, root)
 	case "doctor":
 		return loc, cmdDoctor(cfg, loc, root, rest[1:])
 	case "runtime":
@@ -180,6 +182,7 @@ func printUsage(loc i18n.Locale) {
 		"cli.usage.cmd_inst_cached",
 		"cli.usage.cmd_inst_del",
 		"cli.usage.cmd_plugin",
+		"cli.usage.cmd_tui",
 		"cli.usage.cmd_version",
 	} {
 		fmt.Println(i18n.T(loc, k))

@@ -263,7 +263,7 @@ type linuxVMConsole struct {
 }
 
 type linuxVMConfig struct {
-	Family string `json:"family,omitempty"`
+	Family      string `json:"family,omitempty"`
 	Image       string `json:"image"`
 	ISO         string `json:"iso,omitempty"`
 	ExtraISO    string `json:"extra_iso,omitempty"`
@@ -1218,11 +1218,18 @@ func (a *App) createLinuxVM(name, imageID, isoPath string, cpus, memoryMiB, disk
 	if err := a.requireWritableDataRoot(); err != nil {
 		return err
 	}
+	_, qemuImgPath := linuxQEMUPaths(a)
+	return createLinuxVMCore(a.runtimeConfig(), a.emitLog, qemuImgPath, name, imageID, isoPath, requestedFamily, cpus, memoryMiB, diskGB)
+}
+
+// createLinuxVMCore is the driver-agnostic VM creation core shared by the
+// desktop app and the terminal UI. The caller owns data-root writability and
+// provides runtime config / logging / qemu-img path.
+func createLinuxVMCore(cfg config.Config, logf func(string, string), qemuImgPath, name, imageID, isoPath, requestedFamily string, cpus, memoryMiB, diskGB int) error {
 	name = strings.TrimSpace(name)
 	if !windowsVMNameRe.MatchString(name) {
 		return fmt.Errorf("虚拟机名称不合法，只允许字母、数字、点、下划线和连字符")
 	}
-	cfg := a.runtimeConfig()
 	imageID = strings.TrimSpace(imageID)
 	localISO := strings.TrimSpace(isoPath)
 	var iso string
@@ -1320,7 +1327,6 @@ func (a *App) createLinuxVM(name, imageID, isoPath string, cpus, memoryMiB, disk
 		_ = os.RemoveAll(vmDir)
 		return err
 	}
-	_, qemuImgPath := linuxQEMUPaths(a)
 	if qemuImgPath == "" {
 		qemuImgPath = "qemu-img"
 	}
@@ -1369,7 +1375,9 @@ func (a *App) createLinuxVM(name, imageID, isoPath string, cpus, memoryMiB, disk
 	if _, err := reims.RegisterVMDirectory(cfg.DataRoot, vmDir); err != nil {
 		return fail(err)
 	}
-	a.emitLog("linux-vm", "Created Linux VM "+name)
+	if logf != nil {
+		logf("linux-vm", "Created Linux VM "+name)
+	}
 	return nil
 }
 
@@ -1531,9 +1539,38 @@ func linuxVMExtraCDArgs(name string, conf linuxVMConfig) []string {
 	if st, err := os.Stat(extraISO); err != nil || st.IsDir() || st.Size() == 0 {
 		return nil
 	}
+	// q35's IDE buses support only a single unit (unit 0), so never use
+	// unit=1. Pick a bus not already occupied by the system disk or cd0.
+	driverFree := linuxVMDriverFreeGuest(name, conf)
+	used := map[string]bool{}
+	ctrl := strings.ToLower(strings.TrimSpace(conf.DiskController))
+	if ctrl == "ide" || driverFree {
+		if driverFree {
+			used["ide.0"] = true
+		} else {
+			used["ide.2"] = true
+		}
+	}
+	if !conf.Installed && conf.RawDisk == "" && strings.TrimSpace(conf.ISO) != "" {
+		if driverFree {
+			used["ide.1"] = true
+		} else {
+			used["ide.0"] = true
+		}
+	}
+	bus := ""
+	for _, cand := range []string{"ide.1", "ide.0", "ide.2", "ide.3"} {
+		if !used[cand] {
+			bus = cand
+			break
+		}
+	}
+	if bus == "" {
+		bus = "ide.1"
+	}
 	return []string{
 		"-drive", "id=cd1,if=none,format=raw,readonly=on,media=cdrom,file=" + extraISO,
-		"-device", "ide-cd,bus=ide.1,unit=1,drive=cd1",
+		"-device", "ide-cd,bus=" + bus + ",drive=cd1",
 	}
 }
 

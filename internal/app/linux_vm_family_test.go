@@ -201,9 +201,11 @@ func TestLinuxVMExtraCDArgs(t *testing.T) {
 	args := linuxVMExtraCDArgs("pe-vm", linuxVMConfig{
 		Image: "local-iso", ISO: filepath.Join(dir, "FirPE.iso"), ExtraISO: iso,
 	})
+	// "pe-vm" is classified as a driver-free Windows guest: disk on ide.0,
+	// primary ISO on ide.1, so the extra ISO uses ide.2 (unit 0 only on q35).
 	want := []string{
 		"-drive", "id=cd1,if=none,format=raw,readonly=on,media=cdrom,file=" + iso,
-		"-device", "ide-cd,bus=ide.1,unit=1,drive=cd1",
+		"-device", "ide-cd,bus=ide.2,drive=cd1",
 	}
 	if strings.Join(args, " ") != strings.Join(want, " ") {
 		t.Errorf("extra CD args = %v, want %v", args, want)
