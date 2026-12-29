@@ -3,6 +3,7 @@ import RFB from '@novnc/novnc'
 import { Camera, Maximize2, Minimize2 } from 'lucide-react'
 import type { Locale } from '../types'
 import { Button } from '../ui/controls'
+import { useBorderlessFullscreen } from '../lib/useBorderlessFullscreen'
 
 /**
  * Embedded Linux VM display: connects to the VM's QEMU VNC-over-websocket
@@ -11,21 +12,24 @@ import { Button } from '../ui/controls'
  * forwarded to the guest (usb-tablet + usb-kbd are attached by the launcher).
  *
  * Carries the same controls the macOS/Windows VM screens expose: a screenshot
- * button (calls the parent's copy action) and a fullscreen toggle that expands
- * the console to a page-level overlay (Esc or the button exits it).
+ * button (calls the parent's copy action) and a borderless fullscreen toggle
+ * that expands the console to fill the whole screen with no window chrome
+ * (Alt+Esc, Esc or the button exits it).
  */
 export const LinuxVNCView: React.FC<{
   locale: Locale
   wsPort: number
+  driverID?: string
+  vmName?: string
   className?: string
   onScreenshot?: () => void
-}> = ({ locale, wsPort, className, onScreenshot }) => {
+}> = ({ locale, wsPort, driverID, vmName, className, onScreenshot }) => {
   const zh = locale === 'zh-CN'
   const tr = (zhText: string, enText: string) => (zh ? zhText : enText)
   const hostRef = useRef<HTMLDivElement | null>(null)
   const [status, setStatus] = useState<'connecting' | 'connected' | 'failed'>('connecting')
   const [attempt, setAttempt] = useState(0)
-  const [isFullscreen, setIsFullscreen] = useState(false)
+  const { fullscreen: isFullscreen, toggle: toggleFullscreen } = useBorderlessFullscreen(driverID ?? '', vmName ?? '')
 
   useEffect(() => {
     const host = hostRef.current
@@ -68,16 +72,6 @@ export const LinuxVNCView: React.FC<{
     }
   }, [wsPort, attempt])
 
-  // Esc exits the fullscreen overlay.
-  useEffect(() => {
-    if (!isFullscreen) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setIsFullscreen(false)
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [isFullscreen])
-
   return (
     <div
       className={`vm-vnc-wrap${isFullscreen ? ' is-fullscreen' : ''}${className ? ` ${className}` : ''}`}
@@ -86,6 +80,11 @@ export const LinuxVNCView: React.FC<{
       onClick={(e) => e.stopPropagation()}
     >
       <div ref={hostRef} className="vm-vnc-host" />
+      {isFullscreen && (
+        <div className="vm-vnc-fs-hint" role="status">
+          {tr('Alt+Esc 退出全屏', 'Alt+Esc to exit fullscreen')}
+        </div>
+      )}
       <div className="vm-vnc-toolbar">
         {onScreenshot && (
           <button
@@ -101,9 +100,11 @@ export const LinuxVNCView: React.FC<{
         <button
           type="button"
           className="vm-vnc-tool-btn"
-          aria-label={isFullscreen ? tr('退出全屏', 'Exit fullscreen') : tr('全屏', 'Fullscreen')}
-          title={isFullscreen ? tr('退出全屏', 'Exit fullscreen') : tr('全屏', 'Fullscreen')}
-          onClick={() => setIsFullscreen((f) => !f)}
+          aria-label={isFullscreen ? tr('退出无边框全屏', 'Exit borderless fullscreen') : tr('无边框全屏', 'Borderless fullscreen')}
+          title={isFullscreen
+            ? tr('退出无边框全屏 (Alt+Esc)', 'Exit borderless fullscreen (Alt+Esc)')
+            : tr('无边框全屏', 'Borderless fullscreen')}
+          onClick={toggleFullscreen}
         >
           {isFullscreen ? <Minimize2 size={14} aria-hidden="true" /> : <Maximize2 size={14} aria-hidden="true" />}
         </button>

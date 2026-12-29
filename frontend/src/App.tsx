@@ -43,6 +43,7 @@ import { useVMActions } from './lib/useVMActions'
 import { useVMBusy } from './lib/useVMBusy'
 import { readVMIconPrefs, type VMIconChoice, type VMIconsMap, writeVMIconPrefs } from './lib/vmIconPrefs'
 import { vmRefKey } from './lib/vmRef'
+import { useGlobalAltEsc } from './lib/useGlobalAltEsc'
 import { AppState, Locale, Task, VMDetail, VMListItem, ViewContribution } from './types'
 import { TooltipProvider } from './ui/controls'
 import { ThemeDecorations, ThemeVisualsProvider } from './ui/themeVisuals'
@@ -441,6 +442,7 @@ export const App: React.FC = () => {
     else if (k === 'b' && !showSetup) { e.preventDefault(); toggleSidebar() }
     else if (k === 'enter' && selectedVM && !e.shiftKey) { e.preventDefault(); actions.primaryAction(vmRefKey(selectedVM)) }
   }
+  useGlobalAltEsc()
   useEffect(() => {
     const h = (e: KeyboardEvent) => shortcutRef.current(e)
     window.addEventListener('keydown', h)

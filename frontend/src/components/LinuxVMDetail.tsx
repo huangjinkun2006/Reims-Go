@@ -550,7 +550,7 @@ export const LinuxVMDetail: React.FC<Props> = ({
               thumb={thumb}
               art={<GuestArt family={guestFamily} shape="screen" className="vm-screen-art" />}
               screenRef={screenRef}
-              embed={!nativeEmbed && vm.running && vm.vnc_ws_port ? <LinuxVNCView locale={locale} wsPort={vm.vnc_ws_port} onScreenshot={vm.running && !busy ? () => void copyScreenshot() : undefined} /> : undefined}
+              embed={!nativeEmbed && vm.running && vm.vnc_ws_port ? <LinuxVNCView locale={locale} wsPort={vm.vnc_ws_port} driverID={driverID} vmName={vm.name} onScreenshot={vm.running && !busy ? () => void copyScreenshot() : undefined} /> : undefined}
               running={vm.running}
               startLabel={tr('启动', 'Start')}
               showLabel={tr('显示窗口', 'Show window')}

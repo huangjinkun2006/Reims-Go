@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { Camera, Maximize2, Minimize2 } from 'lucide-react'
 import type { Locale, VMThumbnail } from '../types'
 import { Tip } from '../ui/controls'
+import { api } from '../wails'
 
 /**
  * Embedded guest display for macOS / Windows VMs, driven by the backend's
@@ -22,6 +23,8 @@ export const VMFrameView: React.FC<{
   locale: Locale
   frame: VMThumbnail | null
   running: boolean
+  driverID?: string
+  vmName?: string
   /** Hide the in-glass controls (a native window covers the glass). */
   hideControls?: boolean
   /** Controlled zoom state; when omitted the view tracks it itself. */
@@ -30,7 +33,7 @@ export const VMFrameView: React.FC<{
   onZoom?: (zoomed: boolean) => void
   /** Copy a screenshot of the current frame. */
   onScreenshot?: () => void
-}> = ({ locale, frame, running, hideControls, zoomed, onZoom, onScreenshot }) => {
+}> = ({ locale, frame, running, driverID, vmName, hideControls, zoomed, onZoom, onScreenshot }) => {
   const zh = locale === 'zh-CN'
   const tr = (z: string, e: string) => (zh ? z : e)
   const [zoom, setZoom] = useState(false)
@@ -49,16 +52,28 @@ export const VMFrameView: React.FC<{
     onZoom?.(next)
   }, [effectiveZoom, zoomed, onZoom])
 
+  // Keep the host Wails window in borderless fullscreen while zoomed, so the
+  // enlarged display fills the whole monitor with no title bar or frame.
+  useEffect(() => {
+    if (!driverID || !vmName) return
+    void api.SetVMFullscreen(driverID, vmName, effectiveZoom).catch((e) => console.warn('[fullscreen] set failed:', e))
+    return () => {
+      if (effectiveZoom) void api.SetVMFullscreen(driverID, vmName, false).catch((e) => console.warn('[fullscreen] set failed:', e))
+    }
+  }, [driverID, vmName, effectiveZoom])
+
   useEffect(() => {
     if (!effectiveZoom) return
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
+      if ((e.altKey && e.key === 'Escape') || e.key === 'Escape') {
+        e.preventDefault()
+        e.stopPropagation()
         if (zoomed === undefined) setZoom(false)
         onZoom?.(false)
       }
     }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
   }, [effectiveZoom, zoomed, onZoom])
 
   const hasControls = running && !!shown && !hideControls
@@ -72,6 +87,12 @@ export const VMFrameView: React.FC<{
         <img className="vm-frame-img" src={shown} alt="" draggable={false} />
       ) : (
         <span className="vm-frame-empty">{running ? tr('等待画面…', 'Waiting for display…') : ''}</span>
+      )}
+
+      {effectiveZoom && !hideControls && (
+        <div className="vm-vnc-fs-hint" role="status">
+          {tr('Alt+Esc 退出全屏', 'Alt+Esc to exit fullscreen')}
+        </div>
       )}
 
       {hasControls && (

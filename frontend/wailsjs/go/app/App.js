@@ -750,6 +750,14 @@ export function ToggleVMFullscreen(arg1, arg2) {
   return window['go']['app']['App']['ToggleVMFullscreen'](arg1, arg2);
 }
 
+export function SetVMFullscreen(arg1, arg2, arg3) {
+  return window['go']['app']['App']['SetVMFullscreen'](arg1, arg2, arg3);
+}
+
+export function ExitAppWindowFullscreen() {
+  return window['go']['app']['App']['ExitAppWindowFullscreen']();
+}
+
 export function TypeClipboard(arg1, arg2) {
   return window['go']['app']['App']['TypeClipboard'](arg1, arg2);
 }

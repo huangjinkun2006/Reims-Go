@@ -174,6 +174,18 @@ func (a *App) showHostedVMWindow(info driver.VMInfo) error {
 
 // ToggleVMFullscreen switches the running VM's display through its owning driver.
 func (a *App) ToggleVMFullscreen(driverID, name string) (bool, error) {
+	return a.setVMFullscreen(driverID, name, nil)
+}
+
+// SetVMFullscreen explicitly enters (enable=true) or exits (enable=false)
+// borderless fullscreen for a running VM display. Unlike ToggleVMFullscreen it
+// is idempotent, so the frontend can rely on it when entering/leaving a
+// borderless-fullscreen overlay without risking an inverted state.
+func (a *App) SetVMFullscreen(driverID, name string, enable bool) (bool, error) {
+	return a.setVMFullscreen(driverID, name, &enable)
+}
+
+func (a *App) setVMFullscreen(driverID, name string, want *bool) (bool, error) {
 	a.mu.Lock()
 	preference := a.cfg.Locale
 	a.mu.Unlock()
@@ -209,12 +221,15 @@ func (a *App) ToggleVMFullscreen(driverID, name string) (bool, error) {
 		return false, i18n.NewCodedError(loc, "E_VM_NOT_RUNNING", "err.vm_not_running", vars, nil)
 	}
 	// On Linux the VM display is rendered inside the main application window
-	// (QEMU runs with -display none and has no window of its own), so toggling
-	// the Wails window is what the user expects from "full screen".
-	if state, handled := a.toggleAppWindowFullscreen(); handled {
+	// (QEMU runs with -display none and has no window of its own), so setting
+	// the Wails window fullscreen is what the user expects from "full screen".
+	if state, handled := a.setAppWindowFullscreen(want); handled {
 		a.emitVMLogForDriver(vm.DriverID, name, fmt.Sprintf("VM window full screen: %t", state))
 		a.emitStateChanged()
 		return state, nil
+	}
+	if want != nil && host.IsProcessTreeWindowFullscreen(pids) == *want {
+		return *want, nil
 	}
 	if state, found, viewErr := appwindow.ToggleViewerFullscreen(name); found && viewErr == nil {
 		a.emitVMLogForDriver(vm.DriverID, name, fmt.Sprintf("VM window full screen: %t", state))

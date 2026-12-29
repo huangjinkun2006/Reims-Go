@@ -386,6 +386,10 @@ export function TestHostDNS(arg1:guesttools.HostDNSConfig):Promise<guesttools.Ho
 
 export function ToggleVMFullscreen(arg1:string,arg2:string):Promise<boolean>;
 
+export function SetVMFullscreen(arg1:string,arg2:string,arg3:boolean):Promise<boolean>;
+
+export function ExitAppWindowFullscreen():Promise<void>;
+
 export function TypeClipboard(arg1:string,arg2:string):Promise<number>;
 
 export function TypeText(arg1:string,arg2:string,arg3:string):Promise<number>;
